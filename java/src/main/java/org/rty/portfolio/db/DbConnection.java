@@ -498,6 +498,27 @@ public class DbConnection {
 	}
 
 	/**
+	 * Returns all custom end-of-quarter regimes by asset. Key is the asset name.
+	 * Value is regime number, either 1, 2 or 3.
+	 */
+	public Map<String, Integer> getAllEndOfQuarterRegimesByAsset() throws Exception {
+		final Map<String, Integer> endOfQuarterRegimesByAsset = new HashMap<>();
+
+		try (Statement stmt = connection.createStatement();
+				ResultSet rs = stmt.executeQuery(
+						"select vchr_symbol, int_end_of_quarter_regime"
+						+ " from tbl_stocks where"
+						+ " int_end_of_quarter_regime is not null")) {
+			while (rs.next()) {
+				endOfQuarterRegimesByAsset.put(rs.getString(1), rs.getInt(2));
+			}
+
+		}
+
+		return Collections.unmodifiableMap(endOfQuarterRegimesByAsset);
+	}
+
+	/**
 	 * Adds optimal custom portfolio results to DB.
 	 * 
 	 */

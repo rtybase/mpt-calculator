@@ -3,8 +3,11 @@ package org.rty.portfolio.core.utils;
 import java.time.Year;
 import java.util.Arrays;
 import java.util.Date;
+import java.util.HashMap;
 import java.util.HashSet;
 import java.util.List;
+import java.util.Map;
+import java.util.Objects;
 import java.util.Optional;
 import java.util.Set;
 
@@ -16,8 +19,10 @@ public class ToAssetFinancialInfoEntityConvertor {
 	private static final Logger LOGGER = LoggerFactory
 			.getLogger(ToAssetFinancialInfoEntityConvertor.class.getSimpleName());
 
-	private static final int MAX_DAYS_TOLERANCE = 13;
-	private static final Set<Date> STANDARD_QUORTER_ENDS = generateEndOfQuorterDates();
+	private static final int DEFAULT_REGIME_INDEX = -1;
+	private static final int DEFAULT_MAX_DAYS_TOLERANCE = 13;
+	private static final int SPECIFIC_MAX_DAYS_TOLERANCE = 43;
+	private static final Map<Integer, Set<Date>> STANDARD_QUARTER_ENDS = generateEndOfQuarterDates();
 
 	private static final String ASSET_NAME_COLUMN = "Symbol";
 	private static final String DATE_COLUMN = "Quarterly Ending:";
@@ -31,6 +36,7 @@ public class ToAssetFinancialInfoEntityConvertor {
 	private static final String SHARE_ISSUED_COLUMN = "Share Issued";
 
 	private final boolean shouldDivideBy1000;
+	private final Map<String, Integer> endOfQuarterRegimesByAsset;
 
 	private int assetNameColumnIndex;
 	private int dateColumnIndex;
@@ -43,8 +49,11 @@ public class ToAssetFinancialInfoEntityConvertor {
 	private int capitalExpendituresColumnIndex;
 	private int shareIssuedColumnIndex;
 
-	public ToAssetFinancialInfoEntityConvertor(boolean shouldDivideBy1000) {
+	public ToAssetFinancialInfoEntityConvertor(boolean shouldDivideBy1000,
+			Map<String, Integer> endOfQuarterRegimesByAsset) {
 		this.shouldDivideBy1000 = shouldDivideBy1000;
+		this.endOfQuarterRegimesByAsset = Objects.requireNonNull(endOfQuarterRegimesByAsset,
+				"endOfQuarterRegimesByAsset must not be null!");
 		resetIndexes();
 	}
 
@@ -127,8 +136,7 @@ public class ToAssetFinancialInfoEntityConvertor {
 		}
 
 		final Date parsedDate = DatesAndSetUtil.toDate(strDate, DatesAndSetUtil.EPS_DATE_FORMAT);
-		final Optional<Date> correctedDate = DatesAndSetUtil.findClosestDate(parsedDate, STANDARD_QUORTER_ENDS,
-				MAX_DAYS_TOLERANCE);
+		final Optional<Date> correctedDate = findClosestEndOfQuarterDate(assetName, parsedDate);
 
 		if (correctedDate.isPresent()) {
 			if (!correctedDate.get().equals(parsedDate)) {
@@ -141,12 +149,31 @@ public class ToAssetFinancialInfoEntityConvertor {
 			}
 
 		} else {
-			LOGGER.warn("No standard quorter end date for '{}' at '{}' found.",
+			LOGGER.warn("No standard quarter end date for '{}' at '{}' found.",
 					assetName,
 					DatesAndSetUtil.dateToStr(parsedDate));
 		}
 
 		return parsedDate;
+	}
+
+	private Optional<Date> findClosestEndOfQuarterDate(String assetName, Date forDate) {
+		final Integer reportingRegime = endOfQuarterRegimesByAsset.get(assetName);
+
+		if (reportingRegime != null) {
+			final Set<Date> regimeSpecificQuarterDates = STANDARD_QUARTER_ENDS.get(reportingRegime);
+
+			if (regimeSpecificQuarterDates != null) {
+				return DatesAndSetUtil.findClosestDate(forDate, regimeSpecificQuarterDates,
+						SPECIFIC_MAX_DAYS_TOLERANCE);
+
+			}
+
+			LOGGER.warn("Undefined end-of-quarter reporting regime index '{}' for '{}'.", reportingRegime, assetName);
+		}
+
+		return DatesAndSetUtil.findClosestDate(forDate, STANDARD_QUARTER_ENDS.get(DEFAULT_REGIME_INDEX),
+				DEFAULT_MAX_DAYS_TOLERANCE);
 	}
 
 	private void resetIndexes() {
@@ -168,30 +195,44 @@ public class ToAssetFinancialInfoEntityConvertor {
 		}
 	}
 
-	private static Set<Date> generateEndOfQuorterDates() {
-		final Set<Date> dates = new HashSet<>();
+	private static Map<Integer, Set<Date>> generateEndOfQuarterDates() {
+		final Set<Date> regime1Dates = new HashSet<>();
+		final Set<Date> regime2Dates = new HashSet<>();
+		final Set<Date> regime3Dates = new HashSet<>();
+		final Set<Date> allReginesdates = new HashSet<>();
+
+		final Map<Integer, Set<Date>> result = new HashMap<>();
 
 		final int startYear = Year.now().minusYears(20L).getValue();
 		final int endYear = Year.now().plusYears(1L).getValue();
 
 		for (int year = startYear; year <= endYear; year++) {
-			dates.add(dateFrom(year, 1, 31));
-			dates.add(dateFrom(year, 4, 30));
-			dates.add(dateFrom(year, 7, 31));
-			dates.add(dateFrom(year, 10, 31));
+			regime1Dates.add(dateFrom(year, 1, 31));
+			regime1Dates.add(dateFrom(year, 4, 30));
+			regime1Dates.add(dateFrom(year, 7, 31));
+			regime1Dates.add(dateFrom(year, 10, 31));
 
-			dates.add(dateFrom(year, 12, 31));
-			dates.add(dateFrom(year, 3, 31));
-			dates.add(dateFrom(year, 6, 30));
-			dates.add(dateFrom(year, 9, 30));
+			regime2Dates.add(dateFrom(year, 2, 28));
+			regime2Dates.add(dateFrom(year, 5, 31));
+			regime2Dates.add(dateFrom(year, 8, 31));
+			regime2Dates.add(dateFrom(year, 11, 30));
 
-			dates.add(dateFrom(year, 2, 28));
-			dates.add(dateFrom(year, 5, 31));
-			dates.add(dateFrom(year, 8, 31));
-			dates.add(dateFrom(year, 11, 30));
+			regime3Dates.add(dateFrom(year, 3, 31));
+			regime3Dates.add(dateFrom(year, 6, 30));
+			regime3Dates.add(dateFrom(year, 9, 30));
+			regime3Dates.add(dateFrom(year, 12, 31));
 		}
 
-		return Set.copyOf(dates);
+		allReginesdates.addAll(regime1Dates);
+		allReginesdates.addAll(regime2Dates);
+		allReginesdates.addAll(regime3Dates);
+
+		result.put(1, Set.copyOf(regime1Dates));
+		result.put(2, Set.copyOf(regime2Dates));
+		result.put(3, Set.copyOf(regime3Dates));
+		result.put(DEFAULT_REGIME_INDEX, Set.copyOf(allReginesdates));
+
+		return Map.copyOf(result);
 	}
 
 	private static Date dateFrom(int year, int month, int day) {

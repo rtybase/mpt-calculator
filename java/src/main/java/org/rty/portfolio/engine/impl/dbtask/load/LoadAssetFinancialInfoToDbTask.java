@@ -26,7 +26,12 @@ public class LoadAssetFinancialInfoToDbTask extends GenericLoadToDbTask<AssetFin
 
 	@Override
 	public void execute(Map<String, String> parameters) throws Exception {
-		convertor = new ToAssetFinancialInfoEntityConvertor(isTrue(parameters, INPUT_DIV_BY_1000_PARAM));
+		final DbConnection connection = dbManager.get();
+		final Map<String, Integer> endOfQuarterRegimesByAsset = connection.getAllEndOfQuarterRegimesByAsset();
+		connection.close();
+
+		convertor = new ToAssetFinancialInfoEntityConvertor(isTrue(parameters, INPUT_DIV_BY_1000_PARAM),
+				endOfQuarterRegimesByAsset);
 		overrideExistingData = isTrue(parameters, OVERRIDE_EXISTING_DATA);
 		overrideSharesIssuedOnly = isTrue(parameters, OVERRIDE_SHARES_ISSUED_ONLY);
 

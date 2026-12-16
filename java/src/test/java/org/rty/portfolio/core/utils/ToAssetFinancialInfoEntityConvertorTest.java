@@ -5,6 +5,7 @@ import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 
 import java.util.Date;
+import java.util.Map;
 
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
@@ -32,7 +33,7 @@ public class ToAssetFinancialInfoEntityConvertorTest extends CommonTestRoutines 
 
 	@BeforeEach
 	void setup() {
-		convertor = new ToAssetFinancialInfoEntityConvertor(false);
+		convertor = new ToAssetFinancialInfoEntityConvertor(false, Map.of());
 	}
 
 	@Test
@@ -105,7 +106,7 @@ public class ToAssetFinancialInfoEntityConvertorTest extends CommonTestRoutines 
 
 	@Test
 	void testToEntityWithDivisibilityBy1000() {
-		convertor = new ToAssetFinancialInfoEntityConvertor(true);
+		convertor = new ToAssetFinancialInfoEntityConvertor(true, Map.of());
 
 		final String[] headerIssuedColumn = arrayWithOneMoreElement(HEADER_LINE, "Share Issued");
 		convertor.updateHeadersFrom("test_file.csv", headerIssuedColumn);
@@ -115,6 +116,36 @@ public class ToAssetFinancialInfoEntityConvertorTest extends CommonTestRoutines 
 
 		final AssetFinancialInfo entity = convertor.toEntity(TEST_ASSET, lineWithIssuedColumn);
 		verifyEntityContent(entity, D_2025_07_17, -120D);
+		assertEquals(8000000D, entity.shareIssued, ERROR_TOLERANCE);
+	}
+
+	@Test
+	void testToEntityWithWrongEndOfQuoterRegime() {
+		convertor = new ToAssetFinancialInfoEntityConvertor(true, Map.of(TEST_ASSET, 100));
+
+		final String[] headerIssuedColumn = arrayWithOneMoreElement(HEADER_LINE, "Share Issued");
+		convertor.updateHeadersFrom("test_file.csv", headerIssuedColumn);
+
+		final String[] lineWithIssuedColumn = arrayWithOneMoreElement(TEST_LINE_WITH_DIV_1000, "$8,000,000");
+		assertEquals(TEST_ASSET, convertor.assetNameFrom(lineWithIssuedColumn));
+
+		final AssetFinancialInfo entity = convertor.toEntity(TEST_ASSET, lineWithIssuedColumn);
+		verifyEntityContent(entity, D_2025_07_17, -120D);
+		assertEquals(8000000D, entity.shareIssued, ERROR_TOLERANCE);
+	}
+
+	@Test
+	void testToEntityWithSpecificEndOfQuoterRegime() {
+		convertor = new ToAssetFinancialInfoEntityConvertor(true, Map.of(TEST_ASSET, 1));
+
+		final String[] headerIssuedColumn = arrayWithOneMoreElement(HEADER_LINE, "Share Issued");
+		convertor.updateHeadersFrom("test_file.csv", headerIssuedColumn);
+
+		final String[] lineWithIssuedColumn = arrayWithOneMoreElement(TEST_LINE_WITH_DIV_1000, "$8,000,000");
+		assertEquals(TEST_ASSET, convertor.assetNameFrom(lineWithIssuedColumn));
+
+		final AssetFinancialInfo entity = convertor.toEntity(TEST_ASSET, lineWithIssuedColumn);
+		verifyEntityContent(entity, dateFrom(31), -120D);
 		assertEquals(8000000D, entity.shareIssued, ERROR_TOLERANCE);
 	}
 
