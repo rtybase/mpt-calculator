@@ -1,7 +1,7 @@
 #!/bin/bash
 set -o pipefail
 
-FOLDER_FOR_FINANCE_FILES=${FOLDER_FOR_FINANCE_FILES:-"./data_to_load_finance"}
+FOLDER_FOR_FINANCE_FILES_S_AL=${FOLDER_FOR_FINANCE_FILES_S_AL:-"./data_to_load_finance-s-al"}
 JCACHE_FOLDER=${JCACHE_FOLDER:-"./jcache"}
 TEMP_FOLDER=${TEMP_FOLDER:-"./temp"}
 
@@ -25,7 +25,7 @@ load_finance () {
 	echo "Finance data for: ${ticker}"
 
 	out_file_name=`echo "$1" | sed -e 's/[\.\%]/-/g' | tr '[:upper:]' '[:lower:]'`;
-	finance_out_file="${FOLDER_FOR_FINANCE_FILES}/${out_file_name}-3.csv"
+	finance_out_file="${FOLDER_FOR_FINANCE_FILES_S_AL}/${out_file_name}-3.csv"
 
 	if [ -f $finance_out_file ]; then
 		echo "${finance_out_file} already exists."
@@ -45,7 +45,7 @@ load_finance () {
 
 echo "Loading definitions from ${input_file}"
 
-mkdir -p ${FOLDER_FOR_FINANCE_FILES}
+mkdir -p ${FOLDER_FOR_FINANCE_FILES_S_AL}
 mkdir -p ${JCACHE_FOLDER}
 mkdir -p ${TEMP_FOLDER}
 
